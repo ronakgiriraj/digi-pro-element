@@ -32,6 +32,7 @@ if ( $is_block ) :
 	<body <?php body_class( 'digi-pro-block-canvas' ); ?>>
 	<?php wp_body_open(); ?>
 
+	<div class="wp-site-blocks">
 	<?php
 	if ( $header_id ) {
 		do_action( 'digi_pro/theme_builder/before_header', $header_id );
@@ -58,7 +59,10 @@ if ( $is_block ) :
 	} elseif ( function_exists( 'block_template_part' ) ) {
 		block_template_part( 'footer' );
 	}
+	?>
+	</div>
 
+	<?php
 	wp_footer();
 	?>
 	</body>

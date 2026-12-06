@@ -176,12 +176,15 @@ final class Post_Content extends Widget_Base {
 
 		$content = get_post_field( 'post_content', $post_id );
 
+		// Run the full content pipeline even when post_content is empty so
+		// Elementor can inject builder data stored only in its own meta.
+		$content = apply_filters( 'the_content', $content );
+
 		if ( '' === trim( (string) $content ) ) {
 			$this->render_empty_notice( __( 'This post has no content.', 'digi-pro-element' ) );
 			return;
 		}
 
-		$content = apply_filters( 'the_content', $content );
 		$content = str_replace( ']]>', ']]&gt;', $content );
 
 		echo '<div class="digi-post-content">' . $content . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the_content is a trusted WordPress filter pipeline.
