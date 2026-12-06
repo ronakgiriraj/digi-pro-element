@@ -197,14 +197,20 @@ final class Renderer {
 			$post_type     = is_string( $raw_post_type ) ? sanitize_key( $raw_post_type ) : '';
 			$raw_priority  = get_post_meta( $post->ID, Conditions::META_PRIORITY, true );
 			$priority      = is_scalar( $raw_priority ) && '' !== (string) $raw_priority ? absint( $raw_priority ) : 10;
+			$raw_pages     = get_post_meta( $post->ID, Conditions::META_PAGES, true );
+			$pages         = is_array( $raw_pages ) ? array_values( array_filter( array_map( 'absint', $raw_pages ) ) ) : array();
+			$raw_layout    = get_post_meta( $post->ID, Conditions::META_PAGE_LAYOUT, true );
+			$page_layout   = is_string( $raw_layout ) ? sanitize_key( $raw_layout ) : '';
 
 			$templates[] = array(
-				'id'        => (int) $post->ID,
-				'type'      => $type,
-				'location'  => $location ? $location : 'disabled',
-				'post_type' => $post_type,
-				'priority'  => $priority,
-				'disabled'  => 'disabled' === $location || '' === $location,
+				'id'          => (int) $post->ID,
+				'type'        => $type,
+				'location'    => $location ? $location : 'disabled',
+				'post_type'   => $post_type,
+				'pages'       => $pages,
+				'page_layout' => $page_layout,
+				'priority'    => $priority,
+				'disabled'    => 'disabled' === $location || '' === $location,
 			);
 		}
 
@@ -270,6 +276,26 @@ final class Renderer {
 				$term = get_queried_object();
 
 				return $term instanceof \WP_Term && is_object_in_taxonomy( $template['post_type'], $term->taxonomy );
+
+			case 'specific_pages':
+				if ( ! is_singular( 'page' ) ) {
+					return false;
+				}
+
+				$page_id = absint( get_queried_object_id() );
+
+				return $page_id && in_array( $page_id, $template['pages'] ?? array(), true );
+
+			case 'page_layout':
+				if ( ! is_singular( 'page' ) || empty( $template['page_layout'] ) ) {
+					return false;
+				}
+
+				$page_id     = absint( get_queried_object_id() );
+				$page_layout = $page_id ? sanitize_key( (string) get_post_meta( $page_id, Conditions::META_PAGE_LAYOUT, true ) ) : '';
+				$page_layout = $page_layout ? $page_layout : 'default';
+
+				return $page_layout === $template['page_layout'];
 
 			case 'all_archives':
 				return is_archive() || is_home() || is_search();

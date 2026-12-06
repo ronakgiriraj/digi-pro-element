@@ -16,10 +16,12 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Conditions {
 
-	const META_TYPE     = '_digi_template_type';
-	const META_LOCATION = '_digi_display_location';
-	const META_POST_TYPE = '_digi_post_type';
-	const META_PRIORITY = '_digi_priority';
+	const META_TYPE        = '_digi_template_type';
+	const META_LOCATION    = '_digi_display_location';
+	const META_POST_TYPE   = '_digi_post_type';
+	const META_PRIORITY    = '_digi_priority';
+	const META_PAGES       = '_digi_pages';
+	const META_PAGE_LAYOUT = '_digi_page_layout';
 
 	const NONCE_ACTION = 'digi_pro_save_template_conditions';
 	const NONCE_NAME   = 'digi_pro_template_conditions_nonce';
@@ -29,7 +31,9 @@ final class Conditions {
 	 */
 	public function __construct() {
 		add_action( 'add_meta_boxes_' . CPT::POST_TYPE, array( $this, 'add_meta_box' ) );
+		add_action( 'add_meta_boxes_page', array( $this, 'add_page_layout_meta_box' ) );
 		add_action( 'save_post_' . CPT::POST_TYPE, array( $this, 'save' ), 10, 3 );
+		add_action( 'save_post_page', array( $this, 'save_page_layout' ), 10, 3 );
 		add_filter( 'manage_' . CPT::POST_TYPE . '_posts_columns', array( $this, 'add_columns' ) );
 		add_action( 'manage_' . CPT::POST_TYPE . '_posts_custom_column', array( $this, 'render_column' ), 10, 2 );
 	}
@@ -51,16 +55,60 @@ final class Conditions {
 	}
 
 	/**
+	 * Register the page layout meta box on standard pages.
+	 *
+	 * @return void
+	 */
+	public function add_page_layout_meta_box() {
+		add_meta_box(
+			'digi-pro-page-layout',
+			__( 'Digi Page Layout', 'digi-pro-element' ),
+			array( $this, 'render_page_layout_meta_box' ),
+			'page',
+			'side',
+			'default'
+		);
+	}
+
+	/**
+	 * Render the page layout meta box.
+	 *
+	 * @param \WP_Post $post Current page.
+	 * @return void
+	 */
+	public function render_page_layout_meta_box( $post ) {
+		$layout = $this->get_meta( $post->ID, self::META_PAGE_LAYOUT, 'default' );
+
+		wp_nonce_field( self::NONCE_ACTION, self::NONCE_NAME );
+		?>
+		<p>
+			<label for="digi-page-layout"><strong><?php esc_html_e( 'Layout', 'digi-pro-element' ); ?></strong></label>
+			<select id="digi-page-layout" name="digi_page_layout" class="widefat">
+				<?php foreach ( $this->get_page_layout_options() as $value => $label ) : ?>
+					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $layout, $value ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
+		<p class="description">
+			<?php esc_html_e( 'Assign a shared Elementor single template to this page through its page layout. The page keeps its own slug and SCF content.', 'digi-pro-element' ); ?>
+		</p>
+		<?php
+	}
+
+	/**
 	 * Render the meta box.
 	 *
 	 * @param \WP_Post $post Current post.
 	 * @return void
 	 */
 	public function render_meta_box( $post ) {
-		$type      = $this->get_meta( $post->ID, self::META_TYPE, 'single' );
-		$location  = $this->get_meta( $post->ID, self::META_LOCATION, 'entire_site' );
-		$post_type = $this->get_meta( $post->ID, self::META_POST_TYPE, '' );
-		$priority  = $this->get_meta( $post->ID, self::META_PRIORITY, '10' );
+		$type        = $this->get_meta( $post->ID, self::META_TYPE, 'single' );
+		$location    = $this->get_meta( $post->ID, self::META_LOCATION, 'entire_site' );
+		$post_type   = $this->get_meta( $post->ID, self::META_POST_TYPE, '' );
+		$priority    = $this->get_meta( $post->ID, self::META_PRIORITY, '10' );
+		$page_layout = $this->get_meta( $post->ID, self::META_PAGE_LAYOUT, 'default' );
+		$pages       = get_post_meta( $post->ID, self::META_PAGES, true );
+		$pages       = is_array( $pages ) ? array_map( 'absint', $pages ) : array();
 
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_NAME );
 		?>
@@ -90,6 +138,26 @@ final class Conditions {
 					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $post_type, $value ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 			</select>
+		</p>
+
+		<p>
+			<label for="digi-pages"><strong><?php esc_html_e( 'Specific Pages', 'digi-pro-element' ); ?></strong></label>
+			<select id="digi-pages" name="digi_pages[]" class="widefat" multiple size="8">
+				<?php foreach ( $this->get_page_options() as $page_id => $page_label ) : ?>
+					<option value="<?php echo esc_attr( $page_id ); ?>" <?php echo in_array( (int) $page_id, $pages, true ) ? 'selected="selected"' : ''; ?>><?php echo esc_html( $page_label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<span class="description"><?php esc_html_e( 'Used when Display Location is set to Specific Pages. Use Ctrl/Cmd to select multiple pages.', 'digi-pro-element' ); ?></span>
+		</p>
+
+		<p>
+			<label for="digi-page-layout-condition"><strong><?php esc_html_e( 'Page Layout', 'digi-pro-element' ); ?></strong></label>
+			<select id="digi-page-layout-condition" name="digi_page_layout" class="widefat">
+				<?php foreach ( $this->get_page_layout_options() as $value => $label ) : ?>
+					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $page_layout, $value ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<span class="description"><?php esc_html_e( 'Used when Display Location is set to Page Layout.', 'digi-pro-element' ); ?></span>
 		</p>
 
 		<p>
@@ -146,10 +214,58 @@ final class Conditions {
 		$raw_priority = isset( $_POST['digi_priority'] ) && is_scalar( $_POST['digi_priority'] ) ? sanitize_text_field( wp_unslash( $_POST['digi_priority'] ) ) : '';
 		$priority     = '' === $raw_priority ? 10 : absint( $raw_priority );
 
+		$pages = array();
+
+		if ( isset( $_POST['digi_pages'] ) && is_array( $_POST['digi_pages'] ) ) {
+			$pages = array_values( array_unique( array_filter( array_map( 'absint', wp_unslash( $_POST['digi_pages'] ) ) ) ) );
+		}
+
+		$layout_options = $this->get_page_layout_options();
+		$page_layout    = isset( $_POST['digi_page_layout'] ) && is_string( $_POST['digi_page_layout'] ) ? sanitize_key( wp_unslash( $_POST['digi_page_layout'] ) ) : 'default';
+		$page_layout    = isset( $layout_options[ $page_layout ] ) ? $page_layout : 'default';
+
 		update_post_meta( $post_id, self::META_TYPE, $type );
 		update_post_meta( $post_id, self::META_LOCATION, $location );
 		update_post_meta( $post_id, self::META_POST_TYPE, $post_type );
 		update_post_meta( $post_id, self::META_PRIORITY, $priority );
+		update_post_meta( $post_id, self::META_PAGES, $pages );
+		update_post_meta( $post_id, self::META_PAGE_LAYOUT, $page_layout );
+	}
+
+	/**
+	 * Save the page layout selector.
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param \WP_Post $post    Post object.
+	 * @param bool     $update  Whether this is an update.
+	 * @return void
+	 */
+	public function save_page_layout( $post_id, $post, $update ) {
+		unset( $post, $update );
+
+		if ( ! isset( $_POST[ self::NONCE_NAME ] ) || ! is_string( $_POST[ self::NONCE_NAME ] ) ) {
+			return;
+		}
+
+		$nonce = sanitize_text_field( wp_unslash( $_POST[ self::NONCE_NAME ] ) );
+
+		if ( ! wp_verify_nonce( $nonce, self::NONCE_ACTION ) ) {
+			return;
+		}
+
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+
+		$layout_options = $this->get_page_layout_options();
+		$layout         = isset( $_POST['digi_page_layout'] ) && is_string( $_POST['digi_page_layout'] ) ? sanitize_key( wp_unslash( $_POST['digi_page_layout'] ) ) : 'default';
+		$layout         = isset( $layout_options[ $layout ] ) ? $layout : 'default';
+
+		update_post_meta( $post_id, self::META_PAGE_LAYOUT, $layout );
 	}
 
 	/**
@@ -235,13 +351,51 @@ final class Conditions {
 	 */
 	private function get_location_options() {
 		return array(
-			'entire_site'  => __( 'Entire Site', 'digi-pro-element' ),
-			'all_singular' => __( 'All Singular', 'digi-pro-element' ),
-			'post_type'    => __( 'Post Type', 'digi-pro-element' ),
-			'all_archives' => __( 'All Archives', 'digi-pro-element' ),
-			'page_404'     => __( '404 Page', 'digi-pro-element' ),
-			'disabled'     => __( 'Disabled', 'digi-pro-element' ),
+			'entire_site'    => __( 'Entire Site', 'digi-pro-element' ),
+			'all_singular'   => __( 'All Singular', 'digi-pro-element' ),
+			'post_type'      => __( 'Post Type', 'digi-pro-element' ),
+			'specific_pages' => __( 'Specific Pages', 'digi-pro-element' ),
+			'page_layout'    => __( 'Page Layout', 'digi-pro-element' ),
+			'all_archives'   => __( 'All Archives', 'digi-pro-element' ),
+			'page_404'       => __( '404 Page', 'digi-pro-element' ),
+			'disabled'       => __( 'Disabled', 'digi-pro-element' ),
 		);
+	}
+
+	/**
+	 * Page layout options.
+	 *
+	 * Client addons can add layouts with the digi_pro/page_layouts filter.
+	 *
+	 * @return array
+	 */
+	private function get_page_layout_options() {
+		$layouts = array(
+			'default' => __( 'Default', 'digi-pro-element' ),
+		);
+
+		return apply_filters( 'digi_pro/page_layouts', $layouts );
+	}
+
+	/**
+	 * Page options for the specific-page selector.
+	 *
+	 * @return array
+	 */
+	private function get_page_options() {
+		$options = array();
+		$pages   = get_pages(
+			array(
+				'sort_column' => 'post_title',
+				'sort_order'  => 'ASC',
+			)
+		);
+
+		foreach ( $pages as $page ) {
+			$options[ $page->ID ] = $page->post_title . ' (/' . $page->post_name . ')';
+		}
+
+		return $options;
 	}
 
 	/**
