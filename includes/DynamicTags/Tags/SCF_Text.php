@@ -64,6 +64,19 @@ final class SCF_Text extends Tag {
 		$allowed_types = array( 'text', 'textarea', 'wysiwyg', 'number', 'email', 'select', 'radio', 'date_picker' );
 
 		$this->add_control(
+			'digi_source',
+			array(
+				'label'   => __( 'Source', 'digi-pro-element' ),
+				'type'    => Controls_Manager::SELECT,
+				'options' => array(
+					'current' => __( 'Current Post / Page', 'digi-pro-element' ),
+					'options' => __( 'Site Options', 'digi-pro-element' ),
+				),
+				'default' => 'current',
+			)
+		);
+
+		$this->add_control(
 			'digi_field',
 			array(
 				'label'       => __( 'Field', 'digi-pro-element' ),
@@ -125,7 +138,9 @@ final class SCF_Text extends Tag {
 			return;
 		}
 
-		$value = Field_Helper::get_value( $field_key );
+		$source    = (string) $this->get_settings( 'digi_source' );
+		$post_id   = 'options' === $source ? 'option' : null;
+		$value     = Field_Helper::get_value( $field_key, $post_id );
 
 		if ( null === $value || '' === $value || false === $value || array() === $value ) {
 			return;

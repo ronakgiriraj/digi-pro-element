@@ -62,6 +62,19 @@ final class SCF_URL extends Data_Tag {
 	 */
 	protected function register_controls() {
 		$this->add_control(
+			'digi_source',
+			array(
+				'label'   => __( 'Source', 'digi-pro-element' ),
+				'type'    => Controls_Manager::SELECT,
+				'options' => array(
+					'current' => __( 'Current Post / Page', 'digi-pro-element' ),
+					'options' => __( 'Site Options', 'digi-pro-element' ),
+				),
+				'default' => 'current',
+			)
+		);
+
+		$this->add_control(
 			'digi_field',
 			array(
 				'label'       => __( 'Field', 'digi-pro-element' ),
@@ -89,7 +102,9 @@ final class SCF_URL extends Data_Tag {
 			return '';
 		}
 
-		$url = $this->extract_url( Field_Helper::get_value( $field_key ) );
+		$source  = (string) $this->get_settings( 'digi_source' );
+		$post_id = 'options' === $source ? 'option' : null;
+		$url     = $this->extract_url( Field_Helper::get_value( $field_key, $post_id ) );
 
 		return $url ? esc_url_raw( $url ) : '';
 	}
